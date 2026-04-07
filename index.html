@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background: #0f172a; height: 100vh; overflow: hidden; color: white; margin: 0; }
+        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .status-orb { width: 160px; height: 160px; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: all 0.5s ease; cursor: pointer; position: relative; border: none; outline: none; background: transparent; }
+        .orb-disconnected { border: 2px solid rgba(239, 68, 68, 0.3); box-shadow: 0 0 30px rgba(239, 68, 68, 0.1); }
+        .orb-connected { border: 2px solid rgba(34, 197, 94, 0.5); box-shadow: 0 0 50px rgba(34, 197, 94, 0.3); }
+        .orb-connecting { animation: pulse 1.5s infinite; border: 2px solid #eab308; }
+        @keyframes pulse { 0% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.05); opacity: 0.8; } 100% { transform: scale(1); opacity: 1; } }
+        .drag { -webkit-app-region: drag; }
+        .no-drag { -webkit-app-region: no-drag; }
+        .control-btn { width: 46px; height: 32px; display: flex; align-items: center; justify-content: center; transition: background 0.2s; cursor: pointer; }
+        .control-btn:hover { background: rgba(255, 255, 255, 0.1); }
+        .close-btn:hover { background: #e81123; color: white; }
+        select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='white'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.75rem center; background-size: 1rem; }
+    </style>
+</head>
+<body class="flex flex-col">
+    <div class="drag h-8 flex items-center justify-between bg-slate-900/90 border-b border-white/5">
+        <div class="flex items-center gap-2 px-3">
+            <i class="fas fa-ghost text-purple-500 text-xs"></i>
+            <span class="text-[9px] font-bold tracking-widest uppercase opacity-60 text-white">SCAMZ-VPN PRO</span>
+        </div>
+        <div class="no-drag flex">
+            <div class="control-btn" onclick="window.scamzAPI?.sendControl('minimize')"><i class="fas fa-minus text-[10px]"></i></div>
+            <div class="control-btn" onclick="window.scamzAPI?.sendControl('maximize')"><i class="far fa-square text-[10px]"></i></div>
+            <div class="control-btn close-btn" onclick="window.scamzAPI?.sendControl('close')"><i class="fas fa-times text-[10px]"></i></div>
+        </div>
+    </div>
+
+    <main class="flex-1 flex flex-col items-center p-6 space-y-8 overflow-y-auto">
+        <div class="text-center">
+            <h2 id="status-text" class="text-2xl font-light mb-1 text-slate-100">Prêt à connecter</h2>
+            <p id="ip-display" class="text-slate-500 text-[10px] font-mono tracking-widest uppercase">Détection de l'IP...</p>
+        </div>
+
+        <button id="main-toggle" onclick="handleToggle()" class="status-orb orb-disconnected no-drag">
+            <div class="text-center flex flex-col items-center pointer-events-none">
+                <i id="lock-icon" class="fas fa-power-off text-4xl mb-3 text-red-500/80"></i>
+                <p id="btn-label" class="text-[10px] font-bold uppercase tracking-[0.2em] opacity-50">START</p>
+            </div>
+        </button>
+
+        <div class="w-full max-w-sm space-y-4">
+            <div class="glass rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-4 px-1">
+                    <span class="text-[10px] font-bold uppercase tracking-widest opacity-40">Sélection du serveur</span>
+                    <i class="fas fa-server text-[10px] opacity-40"></i>
+                </div>
+                <div class="space-y-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <select id="country-list" onchange="updateCities()" class="no-drag bg-slate-800/60 border border-white/10 rounded-xl p-3 text-xs outline-none focus:ring-1 ring-purple-500 w-full transition-all">
+                            <option value="">Pays</option>
+                        </select>
+                        <select id="city-list" onchange="updateServers()" class="no-drag bg-slate-800/60 border border-white/10 rounded-xl p-3 text-xs outline-none focus:ring-1 ring-purple-500 w-full transition-all">
+                            <option value="">Ville</option>
+                        </select>
+                    </div>
+                    <select id="server-list" class="no-drag w-full bg-slate-800/60 border border-white/10 rounded-xl p-3 text-xs outline-none focus:ring-1 ring-purple-500 transition-all">
+                        <option value="">Choisir un serveur</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="glass rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-4 px-1">
+                    <span class="text-[10px] font-bold uppercase tracking-widest opacity-40">Speedtest temps réel</span>
+                    <button onclick="handleSpeedTest()" id="speed-test-trigger" class="no-drag text-purple-400 text-[9px] font-bold hover:text-purple-300 transition-colors uppercase tracking-wider">Lancer le test</button>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-slate-900/40 p-3 rounded-xl border border-white/5">
+                        <p class="text-[8px] opacity-40 uppercase tracking-tighter mb-2">Download</p>
+                        <p id="down-speed" class="text-xl font-semibold text-green-400">-- <span class="text-[10px] font-normal opacity-60">Mbps</span></p>
+                    </div>
+                    <div class="bg-slate-900/40 p-3 rounded-xl border border-white/5">
+                        <p class="text-[8px] opacity-40 uppercase tracking-tighter mb-2">Upload</p>
+                        <p id="up-speed" class="text-xl font-semibold text-purple-400">-- <span class="text-[10px] font-normal opacity-60">Mbps</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let isConnected = false;
+        let isConnecting = false;
+        let serverHierarchy = {};
+        let currentConnectedFile = null;
+        let currentConnectedPath = null;
+
+        const mapCountry = {
+            'al': 'Albanie', 'at': 'Autriche', 'au': 'Australie', 'be': 'Belgique',
+            'bg': 'Bulgarie', 'br': 'Brésil', 'ca': 'Canada', 'ch': 'Suisse',
+            'cz': 'Tchéquie', 'de': 'Allemagne', 'dk': 'Danemark', 'es': 'Espagne',
+            'fi': 'Finlande', 'fr': 'France', 'gb': 'Royaume-Uni', 'gr': 'Grèce',
+            'hk': 'Hong Kong', 'hr': 'Croatie', 'hu': 'Hongrie', 'it': 'Italie',
+            'jp': 'Japon', 'lu': 'Luxembourg', 'md': 'Moldavie', 'mk': 'Macédoine',
+            'nl': 'Pays-Bas', 'no': 'Norvège', 'nz': 'Nouvelle-Zélande', 'pl': 'Pologne',
+            'pt': 'Portugal', 'ro': 'Roumanie', 'rs': 'Serbie', 'se': 'Suède',
+            'sg': 'Singapour', 'sk': 'Slovaquie', 'ua': 'Ukraine', 'us': 'États-Unis'
+        };
+
+        const mapCity = {
+            'syd': 'Sydney', 'mel': 'Melbourne', 'bru': 'Bruxelles', 'sof': 'Sofia',
+            'for': 'Fortaleza', 'sao': 'São Paulo', 'mtr': 'Montréal', 'tor': 'Toronto',
+            'van': 'Vancouver', 'zur': 'Zurich', 'fra': 'Francfort', 'ber': 'Berlin',
+            'mad': 'Madrid', 'bar': 'Barcelone', 'par': 'Paris', 'lon': 'Londres',
+            'man': 'Manchester', 'edi': 'Édimbourg', 'mil': 'Milan', 'rom': 'Rome',
+            'tok': 'Tokyo', 'osa': 'Osaka', 'ams': 'Amsterdam', 'sto': 'Stockholm',
+            'got': 'Göteborg', 'mal': 'Malmö', 'nyc': 'New York', 'lax': 'Los Angeles',
+            'chi': 'Chicago', 'mia': 'Miami', 'sea': 'Seattle', 'atl': 'Atlanta',
+            'dal': 'Dallas', 'den': 'Denver', 'hou': 'Houston', 'phx': 'Phoenix',
+            'sin': 'Singapour', 'auc': 'Auckland', 'vie': 'Vienne', 'pra': 'Prague',
+            'cph': 'Copenhague', 'hel': 'Helsinki', 'ath': 'Athènes', 'osl': 'Oslo',
+            'war': 'Varsovie', 'lis': 'Lisbonne', 'buc': 'Bucarest', 'bel': 'Belgrade',
+            'bra': 'Bratislava', 'lux': 'Luxembourg', 'dub': 'Dublin'
+        };
+
+        async function fetchIp() {
+            try {
+                const res = await fetch('https://api.ipify.org?format=json');
+                const data = await res.json();
+                if (data.ip) document.getElementById('ip-display').innerText = `IP: ${data.ip}`;
+            } catch (e) {
+                document.getElementById('ip-display').innerText = "VÉRIFICATION RÉSEAU...";
+            }
+        }
+
+        async function loadServers() {
+            if (!window.scamzAPI) return;
+            try {
+                const data = await window.scamzAPI.getServers();
+                if (!data || !Array.isArray(data)) return;
+
+                serverHierarchy = {};
+
+                data.forEach(srv => {
+                    const fileName = srv.name;
+                    const base = fileName.replace('.conf', '');
+                    const chunks = base.split('-');
+
+                    // Format Mullvad : au-syd-wg-301
+                    // chunks[0]=pays, chunks[1]=ville, chunks[2]=wg, chunks[3]=numéro
+                    if (chunks.length < 2) return;
+
+                    const cKey = chunks[0].toLowerCase();
+                    const vKey = chunks[1].toLowerCase();
+
+                    const cLabel = mapCountry[cKey] || cKey.toUpperCase();
+                    const vLabel = mapCity[vKey] || vKey.toUpperCase();
+
+                    // On prend tout ce qui est après "ville" comme label du serveur
+                    const serverSuffix = chunks.slice(2).join('-').toUpperCase();
+                    const sLabel = serverSuffix || fileName;
+
+                    if (!serverHierarchy[cLabel]) serverHierarchy[cLabel] = {};
+                    if (!serverHierarchy[cLabel][vLabel]) serverHierarchy[cLabel][vLabel] = [];
+                    serverHierarchy[cLabel][vLabel].push({
+                        file: fileName,
+                        path: srv.path,
+                        label: sLabel
+                    });
+                });
+
+                const countrySelect = document.getElementById('country-list');
+                const sortedCountries = Object.keys(serverHierarchy).sort();
+
+                countrySelect.innerHTML = '<option value="">Pays</option>';
+                sortedCountries.forEach(k => {
+                    const opt = document.createElement('option');
+                    opt.value = k;
+                    opt.textContent = k;
+                    countrySelect.appendChild(opt);
+                });
+
+            } catch (err) {
+                console.error('Erreur loadServers:', err);
+            }
+        }
+
+        function updateCities() {
+            const country = document.getElementById('country-list').value;
+            const citySelect = document.getElementById('city-list');
+            citySelect.innerHTML = '<option value="">Ville</option>';
+            document.getElementById('server-list').innerHTML = '<option value="">Choisir un serveur</option>';
+
+            if (serverHierarchy[country]) {
+                Object.keys(serverHierarchy[country]).sort().forEach(city => {
+                    const opt = document.createElement('option');
+                    opt.value = city;
+                    opt.textContent = city;
+                    citySelect.appendChild(opt);
+                });
+            }
+        }
+
+        function updateServers() {
+            const country = document.getElementById('country-list').value;
+            const city = document.getElementById('city-list').value;
+            const serverSelect = document.getElementById('server-list');
+            serverSelect.innerHTML = '<option value="">Choisir un serveur</option>';
+
+            if (serverHierarchy[country] && serverHierarchy[country][city]) {
+                serverHierarchy[country][city].forEach(srv => {
+                    const opt = document.createElement('option');
+                    opt.value = srv.file;
+                    opt.dataset.path = srv.path;
+                    opt.textContent = srv.label;
+                    serverSelect.appendChild(opt);
+                });
+            }
+        }
+
+        async function handleToggle() {
+            if (isConnecting || !window.scamzAPI) return;
+
+            const serverSelect = document.getElementById('server-list');
+            let file, filePath;
+
+            if (!isConnected) {
+                file = serverSelect.value;
+                filePath = serverSelect.options[serverSelect.selectedIndex]?.dataset.path;
+
+                if (!file || file === "") {
+                    const status = document.getElementById('status-text');
+                    status.innerText = "CHOISIR SERVEUR";
+                    setTimeout(() => status.innerText = "Prêt à connecter", 1500);
+                    return;
+                }
+                currentConnectedFile = file;
+                currentConnectedPath = filePath;
+            } else {
+                file = currentConnectedFile;
+                filePath = currentConnectedPath;
+            }
+
+            isConnecting = true;
+            const btn = document.getElementById('main-toggle');
+            const status = document.getElementById('status-text');
+            const icon = document.getElementById('lock-icon');
+            const label = document.getElementById('btn-label');
+
+            btn.classList.add('orb-connecting');
+            status.innerText = isConnected ? 'DÉCONNEXION...' : 'CONNEXION...';
+
+            try {
+                await window.scamzAPI.controlVPN({
+                    action: isConnected ? 'disconnect' : 'connect',
+                    serverFile: file,
+                    fullPath: filePath
+                });
+
+                isConnected = !isConnected;
+                btn.className = `status-orb no-drag ${isConnected ? 'orb-connected' : 'orb-disconnected'}`;
+                status.innerText = isConnected ? 'Protégé' : 'Prêt à connecter';
+                icon.className = isConnected ? 'fas fa-shield-halved text-4xl mb-3 text-green-500' : 'fas fa-power-off text-4xl mb-3 text-red-500/80';
+                label.innerText = isConnected ? 'ACTIVE' : 'START';
+
+                if (!isConnected) {
+                    currentConnectedFile = null;
+                    currentConnectedPath = null;
+                }
+
+                setTimeout(fetchIp, 3000);
+            } catch (err) {
+                status.innerText = err.message || 'ERREUR';
+                console.error('Erreur VPN:', err);
+                setTimeout(() => status.innerText = isConnected ? 'Protégé' : 'Prêt à connecter', 2000);
+            } finally {
+                isConnecting = false;
+                btn.classList.remove('orb-connecting');
+            }
+        }
+
+        async function handleSpeedTest() {
+            if (!window.scamzAPI) return;
+            const trigger = document.getElementById('speed-test-trigger');
+            trigger.innerText = "TEST EN COURS...";
+            trigger.disabled = true;
+            document.getElementById('down-speed').innerHTML = `... <span class="text-[10px] font-normal opacity-60">Mbps</span>`;
+            document.getElementById('up-speed').innerHTML = `... <span class="text-[10px] font-normal opacity-60">Mbps</span>`;
+
+            try {
+                const data = await window.scamzAPI.runSpeedtest();
+                if (data && data.download && data.upload) {
+                    const down = (data.download.bandwidth / 125000).toFixed(1);
+                    const up = (data.upload.bandwidth / 125000).toFixed(1);
+                    document.getElementById('down-speed').innerHTML = `${down} <span class="text-[10px] font-normal opacity-60">Mbps</span>`;
+                    document.getElementById('up-speed').innerHTML = `${up} <span class="text-[10px] font-normal opacity-60">Mbps</span>`;
+                }
+            } catch (e) {
+                document.getElementById('down-speed').innerHTML = `ERR <span class="text-[10px] font-normal opacity-60">Mbps</span>`;
+                document.getElementById('up-speed').innerHTML = `ERR <span class="text-[10px] font-normal opacity-60">Mbps</span>`;
+                console.error('Erreur speedtest:', e);
+            } finally {
+                trigger.innerText = "LANCER LE TEST";
+                trigger.disabled = false;
+            }
+        }
+
+        function init() {
+            if (window.scamzAPI) {
+                loadServers();
+                fetchIp();
+            } else {
+                setTimeout(init, 100);
+            }
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>

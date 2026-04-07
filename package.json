@@ -1,0 +1,17 @@
+{
+  "name": "scamz-vpn",
+  "version": "1.0.0",
+  "description": "VPN Professionnel WireGuard",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "dependencies": {
+    "electron": "^25.0.0"
+  },
+  "build": {
+    "icon": "assets/icon.ico"
+  },
+  "author": "",
+  "license": "ISC"
+}
